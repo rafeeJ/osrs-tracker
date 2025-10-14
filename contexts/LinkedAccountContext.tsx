@@ -88,12 +88,13 @@ export function LinkedAccountProvider({ children }: LinkedAccountProviderProps) 
     try {
       await AsyncStorage.removeItem(LINKED_ACCOUNT_KEY);
 
-      // Also clear related data
+      // Also clear related data including history
       const keys = await AsyncStorage.getAllKeys();
       const relatedKeys = keys.filter(key =>
         key.startsWith('osrs_goals_') ||
         key.startsWith('osrs_progress_') ||
-        key.startsWith('osrs_player_')
+        key.startsWith('osrs_player_') ||
+        key.startsWith('osrs_history_')  // Add history cleanup
       );
 
       if (relatedKeys.length > 0) {
@@ -101,7 +102,7 @@ export function LinkedAccountProvider({ children }: LinkedAccountProviderProps) 
       }
 
       setLinkedAccount(null);
-      console.log('Account unlinked successfully');
+      console.log('Account unlinked successfully, including history data');
     } catch (error) {
       console.error('Failed to unlink account:', error);
       throw error;

@@ -1,11 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
+import { useOSRSHistory } from './use-osrs-history';
 
 interface PlayerStats {
   username: string;
   combat_level: number;
-  total_level: number;
-  total_xp: number;
   skills: Record<string, { level: number; xp: number; rank: number }>;
   lastUpdated: number;
 }
@@ -30,6 +29,9 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<number | null>(null);
+
+  // Add history tracking
+  const { addHistoryEntry } = useOSRSHistory({ username });
 
   const getCacheKey = useCallback((playerName: string) => `${CACHE_KEY_PREFIX}${playerName.toLowerCase()}`, []);
 
@@ -75,6 +77,7 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
         setData(cachedData);
         setLastRefresh(cachedData.lastUpdated);
         setLoading(false);
+        console.log('Loaded data from cache for', playerName);
         return;
       }
 
@@ -99,6 +102,15 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
       };
 
       await saveToCache(playerName, playerData);
+
+      // Add to history when we fetch new data
+      await addHistoryEntry(playerName, {
+        combat_level: playerData.combat_level,
+        total_level: playerData.skills.Overall?.level || 0,
+        total_xp: playerData.skills.Overall?.xp || 0,
+        skills: playerData.skills,
+      });
+
       setData(playerData);
       setLastRefresh(playerData.lastUpdated);
 
@@ -116,7 +128,7 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
     } finally {
       setLoading(false);
     }
-  }, [loadFromCache, saveToCache, isDataStale]);
+  }, [loadFromCache, saveToCache, isDataStale, addHistoryEntry]);
 
   const refreshData = useCallback(() => {
     if (username) {
@@ -149,8 +161,6 @@ function parseOSRSHiscores(rawData: string, username: string): Omit<PlayerStats,
   }
 
   const skills: Record<string, { level: number; xp: number; rank: number }> = {};
-  let totalLevel = 0;
-  let totalXp = 0;
 
   // Parse each skill entry
   entries.slice(0, SKILL_NAMES.length).forEach((entry, index) => {
@@ -158,16 +168,6 @@ function parseOSRSHiscores(rawData: string, username: string): Omit<PlayerStats,
     const skillName = SKILL_NAMES[index];
 
     skills[skillName] = { level, xp, rank };
-
-    // Skip "Overall" for individual skill totals
-    if (index > 0) {
-      totalLevel += level;
-      totalXp += xp;
-    } else {
-      // Use Overall stats from the API
-      totalLevel = level;
-      totalXp = xp;
-    }
   });
 
   // Calculate combat level (simplified formula)
@@ -187,8 +187,6 @@ function parseOSRSHiscores(rawData: string, username: string): Omit<PlayerStats,
   return {
     username,
     combat_level: combatLevel,
-    total_level: totalLevel,
-    total_xp: totalXp,
     skills,
   };
 }

@@ -1,7 +1,11 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { HistoryDebugModal } from '@/components/history-debug-modal';
 import { useLinkedAccount } from '@/contexts/LinkedAccountContext';
 import { useOSRSData } from '@/hooks/use-osrs-data';
+import { useOSRSHistory } from '@/hooks/use-osrs-history';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,11 +20,26 @@ import {
 
 export default function SettingsScreen() {
   const [showLinkModal, setShowLinkModal] = useState(false);
+  const [showDebugModal, setShowDebugModal] = useState(false);
   const [tempUsername, setTempUsername] = useState('');
   const [linking, setLinking] = useState(false);
 
+  // Theme colors
+  const backgroundColor = useThemeColor({}, 'background');
+  const cardColor = useThemeColor({}, 'card');
+  const cardSecondaryColor = useThemeColor({}, 'cardSecondary');
+  const borderColor = useThemeColor({}, 'border');
+  const textColor = useThemeColor({}, 'text');
+  const textSecondaryColor = useThemeColor({}, 'textSecondary');
+  const successColor = useThemeColor({}, 'success');
+  const errorColor = useThemeColor({}, 'error');
+  const infoColor = useThemeColor({}, 'info');
+  const osrsGoldColor = useThemeColor({}, 'osrsGold');
+  const osrsGoldTextColor = useThemeColor({}, 'osrsGoldText');
+
   const { linkedAccount, linkAccount, unlinkAccount, isLinked, username } = useLinkedAccount();
-  const { data: playerData } = useOSRSData({ username: username || '' });
+  const { data: playerData, refreshData, loading: dataLoading, lastRefresh } = useOSRSData({ username: username || '' });
+  const { history, hasHistory, getOverallProgressData, addSampleHistoryData } = useOSRSHistory({ username: username || '' });
 
   const handleLinkAccount = async () => {
     if (!tempUsername.trim()) {
@@ -68,6 +87,17 @@ export default function SettingsScreen() {
     setShowLinkModal(true);
   };
 
+  const handleManualSync = async () => {
+    if (!username) return;
+
+    try {
+      await refreshData();
+      Alert.alert('Success', 'Your OSRS data has been synced successfully!');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to sync data. Please check your connection and try again.');
+    }
+  };
+
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -82,26 +112,49 @@ export default function SettingsScreen() {
           </ThemedText>
 
           {isLinked ? (
-            <View style={styles.accountCard}>
+            <View style={[styles.accountCard, { backgroundColor: cardSecondaryColor }]}>
               <View style={styles.accountInfo}>
                 <ThemedText type="defaultSemiBold" style={styles.username}>
                   {username}
                 </ThemedText>
                 {playerData && (
-                  <ThemedText style={styles.accountDetail}>
+                  <ThemedText style={[styles.accountDetail, { color: textSecondaryColor }]}>
                     Combat Level: {playerData.combat_level}
                   </ThemedText>
                 )}
                 {linkedAccount && (
-                  <ThemedText style={styles.accountDetail}>
+                  <ThemedText style={[styles.accountDetail, { color: textSecondaryColor }]}>
                     Linked: {new Date(linkedAccount.linkedAt).toLocaleDateString()}
+                  </ThemedText>
+                )}
+                {lastRefresh && (
+                  <ThemedText style={[styles.accountDetail, { color: textSecondaryColor }]}>
+                    Last Sync: {new Date(lastRefresh).toLocaleString()}
                   </ThemedText>
                 )}
               </View>
 
               <View style={styles.accountActions}>
                 <TouchableOpacity
-                  style={styles.changeAccountButton}
+                  style={[
+                    styles.syncButton,
+                    { backgroundColor: successColor },
+                    dataLoading && { backgroundColor: textSecondaryColor }
+                  ]}
+                  onPress={handleManualSync}
+                  disabled={dataLoading}
+                >
+                  {dataLoading ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <ThemedText style={styles.syncButtonText}>
+                      🔄 Sync Now
+                    </ThemedText>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.changeAccountButton, { backgroundColor: infoColor }]}
                   onPress={handleChangeName}
                 >
                   <ThemedText style={styles.changeAccountButtonText}>
@@ -110,25 +163,25 @@ export default function SettingsScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.unlinkButton}
+                  style={[styles.unlinkButton, { borderColor: errorColor }]}
                   onPress={handleUnlinkAccount}
                 >
-                  <ThemedText style={styles.unlinkButtonText}>
+                  <ThemedText style={[styles.unlinkButtonText, { color: errorColor }]}>
                     Unlink Account
                   </ThemedText>
                 </TouchableOpacity>
               </View>
             </View>
           ) : (
-            <View style={styles.noAccountCard}>
+            <View style={[styles.noAccountCard, { backgroundColor: cardColor }]}>
               <ThemedText style={styles.noAccountText}>
                 No OSRS account linked
               </ThemedText>
-              <ThemedText style={styles.noAccountSubtext}>
+              <ThemedText style={[styles.noAccountSubtext, { color: textSecondaryColor }]}>
                 Link your Old School RuneScape account to start tracking your skill goals
               </ThemedText>
               <TouchableOpacity
-                style={styles.linkButton}
+                style={[styles.linkButton, { backgroundColor: infoColor }]}
                 onPress={() => setShowLinkModal(true)}
               >
                 <ThemedText style={styles.linkButtonText}>
@@ -145,23 +198,93 @@ export default function SettingsScreen() {
             About
           </ThemedText>
 
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
+          <View style={[styles.infoCard, { backgroundColor: cardColor, borderColor: borderColor }]}>
+            <View style={[styles.infoRow, { borderBottomColor: borderColor }]}>
               <ThemedText style={styles.infoLabel}>App Version</ThemedText>
-              <ThemedText style={styles.infoValue}>1.0.0</ThemedText>
+              <ThemedText style={[styles.infoValue, { color: textSecondaryColor }]}>1.0.0</ThemedText>
             </View>
 
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderBottomColor: borderColor }]}>
               <ThemedText style={styles.infoLabel}>Data Source</ThemedText>
-              <ThemedText style={styles.infoValue}>OSRS Hiscores</ThemedText>
+              <ThemedText style={[styles.infoValue, { color: textSecondaryColor }]}>OSRS Hiscores</ThemedText>
             </View>
 
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderBottomColor: 'transparent' }]}>
               <ThemedText style={styles.infoLabel}>Refresh Interval</ThemedText>
-              <ThemedText style={styles.infoValue}>2 hours</ThemedText>
+              <ThemedText style={[styles.infoValue, { color: textSecondaryColor }]}>2 hours</ThemedText>
             </View>
           </View>
         </View>
+
+        {/* Progress History Section */}
+        {isLinked && (
+          <View style={styles.section}>
+            <ThemedText type="subtitle" style={styles.sectionTitle}>
+              Progress History
+            </ThemedText>
+
+            <View style={[styles.historyCard, { backgroundColor: cardColor, borderColor: osrsGoldColor }]}>
+              {hasHistory ? (
+                <>
+                  <View style={styles.historyStats}>
+                    <View style={styles.historyStat}>
+                      <ThemedText style={[styles.historyStatValue, { color: osrsGoldTextColor }]}>
+                        {history.length}
+                      </ThemedText>
+                      <ThemedText style={[styles.historyStatLabel, { color: textSecondaryColor }]}>
+                        Data Points
+                      </ThemedText>
+                    </View>
+
+                    <View style={styles.historyStat}>
+                      <ThemedText style={[styles.historyStatValue, { color: osrsGoldTextColor }]}>
+                        {(() => {
+                          const overallData = getOverallProgressData();
+                          const totalGain = (overallData[overallData.length - 1]?.totalLevel || 0) - (overallData[0]?.totalLevel || 0);
+                          return `+${totalGain}`;
+                        })()}
+                      </ThemedText>
+                      <ThemedText style={[styles.historyStatLabel, { color: textSecondaryColor }]}>
+                        Total Levels
+                      </ThemedText>
+                    </View>
+
+                    <View style={styles.historyStat}>
+                      <ThemedText style={[styles.historyStatValue, { color: osrsGoldTextColor }]}>
+                        {(() => {
+                          if (history.length === 0) return '0 days';
+                          const daysDiff = Math.floor((Date.now() - history[0].timestamp) / (1000 * 60 * 60 * 24));
+                          return `${daysDiff} days`;
+                        })()}
+                      </ThemedText>
+                      <ThemedText style={[styles.historyStatLabel, { color: textSecondaryColor }]}>
+                        Tracking
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.viewHistoryButton, { backgroundColor: infoColor }]}
+                    onPress={() => router.push('/history')}
+                  >
+                    <ThemedText style={styles.viewHistoryButtonText}>
+                      View Progress Charts
+                    </ThemedText>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <View style={styles.noHistorySection}>
+                  <ThemedText style={styles.noHistoryText}>
+                    No progress history yet
+                  </ThemedText>
+                  <ThemedText style={[styles.noHistorySubtext, { color: textSecondaryColor }]}>
+                    Your skill progress will be tracked automatically as your stats are refreshed
+                  </ThemedText>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Data Management Section */}
         {isLinked && (
@@ -170,10 +293,30 @@ export default function SettingsScreen() {
               Data
             </ThemedText>
 
-            <View style={styles.dataCard}>
-              <ThemedText style={styles.dataDescription}>
-                Your goal data and progress is stored locally on your device. Unlinking your account will remove all data.
+            <View style={[styles.dataCard, { backgroundColor: cardColor, borderColor: osrsGoldColor }]}>
+              <ThemedText style={[styles.dataDescription, { color: osrsGoldTextColor }]}>
+                Your goal data and progress history is stored locally on your device. Unlinking your account will remove all data.
               </ThemedText>
+            </View>
+          </View>
+        )}
+
+        {/* Debug Section */}
+        {isLinked && (
+          <View style={styles.section}>
+            <ThemedText type="subtitle" style={styles.sectionTitle}>
+              Debug
+            </ThemedText>
+
+            <View style={[styles.debugCard, { backgroundColor: cardColor, borderColor: borderColor }]}>
+              <TouchableOpacity
+                style={[styles.debugButton, { backgroundColor: infoColor }]}
+                onPress={() => setShowDebugModal(true)}
+              >
+                <ThemedText style={styles.debugButtonText}>
+                  Open Debug Modal
+                </ThemedText>
+              </TouchableOpacity>
             </View>
           </View>
         )}
@@ -186,7 +329,7 @@ export default function SettingsScreen() {
         presentationStyle="pageSheet"
       >
         <ThemedView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
+          <View style={[styles.modalHeader, { borderBottomColor: borderColor }]}>
             <TouchableOpacity
               onPress={() => {
                 if (!linking) {
@@ -196,55 +339,74 @@ export default function SettingsScreen() {
               }}
               style={styles.modalCancelButton}
             >
-              <ThemedText style={linking ? styles.disabledText : undefined}>
+              <ThemedText style={linking ? [styles.disabledText, { color: textSecondaryColor }] : undefined}>
                 Cancel
               </ThemedText>
             </TouchableOpacity>
-            <ThemedText type="defaultSemiBold">
+
+            <ThemedText type="subtitle" style={styles.modalTitle}>
               {isLinked ? 'Change Account' : 'Link Account'}
             </ThemedText>
-            <View style={styles.modalCancelButton} />
-          </View>
-
-          <View style={styles.modalContent}>
-            <ThemedText type="subtitle" style={styles.modalTitle}>
-              {isLinked ? 'Enter New OSRS Username' : 'Enter Your OSRS Username'}
-            </ThemedText>
-
-            <TextInput
-              style={[styles.modalInput, linking && styles.disabledInput]}
-              placeholder="Username"
-              value={tempUsername}
-              onChangeText={setTempUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus={true}
-              editable={!linking}
-            />
 
             <TouchableOpacity
-              style={[styles.modalLinkButton, linking && styles.modalLinkButtonDisabled]}
               onPress={handleLinkAccount}
-              disabled={linking}
+              disabled={linking || !tempUsername.trim()}
+              style={[
+                styles.modalSaveButton,
+                { backgroundColor: infoColor },
+                (linking || !tempUsername.trim()) && { backgroundColor: textSecondaryColor }
+              ]}
             >
               {linking ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <ThemedText style={styles.modalLinkButtonText}>
-                  {isLinked ? 'Change Account' : 'Link Account'}
+                <ThemedText style={styles.modalSaveButtonText}>
+                  {isLinked ? 'Change' : 'Link'}
                 </ThemedText>
               )}
             </TouchableOpacity>
+          </View>
 
-            <ThemedText style={styles.modalDisclaimer}>
+          <View style={styles.modalContent}>
+            <ThemedText style={styles.modalDescription}>
               {isLinked
-                ? 'Changing your account will keep your existing goals but update the target stats to match the new account.'
-                : 'We\'ll fetch your current stats to track your progress. Your account information is only used for displaying your skill levels and is stored locally on your device.'
+                ? `Currently linked to: ${username}\n\nEnter a new username to change your linked account.`
+                : 'Enter your Old School RuneScape username to link your account and start tracking your progress.'
               }
+            </ThemedText>
+
+            <View style={styles.inputContainer}>
+              <ThemedText style={styles.inputLabel}>Username</ThemedText>
+              <TextInput
+                style={[styles.textInput, {
+                  backgroundColor: cardColor,
+                  borderColor: borderColor,
+                  color: textColor
+                }]}
+                value={tempUsername}
+                onChangeText={setTempUsername}
+                placeholder="Enter OSRS username"
+                placeholderTextColor={textSecondaryColor}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!linking}
+              />
+            </View>
+
+            <ThemedText style={[styles.modalNote, { color: textSecondaryColor }]}>
+              Note: We&apos;ll verify that this account exists by checking the OSRS hiscores.
             </ThemedText>
           </View>
         </ThemedView>
       </Modal>
+
+      {/* Debug Modal */}
+      <HistoryDebugModal
+        visible={showDebugModal}
+        onClose={() => setShowDebugModal(false)}
+        history={history}
+        username={username || ''}
+      />
     </ThemedView>
   );
 }
@@ -267,7 +429,6 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   accountCard: {
-    backgroundColor: 'rgba(0, 122, 255, 0.1)',
     borderRadius: 12,
     padding: 20,
   },
@@ -281,7 +442,7 @@ const styles = StyleSheet.create({
   },
   accountDetail: {
     fontSize: 14,
-    opacity: 0.7,
+    opacity: 0.8,
     textAlign: 'center',
     marginBottom: 4,
   },
@@ -289,7 +450,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   changeAccountButton: {
-    backgroundColor: '#007AFF',
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -304,14 +464,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#FF3B30',
   },
   unlinkButtonText: {
-    color: '#FF3B30',
     fontWeight: '600',
   },
   noAccountCard: {
-    backgroundColor: '#f8f9fa',
     borderRadius: 12,
     padding: 30,
     alignItems: 'center',
@@ -324,13 +481,11 @@ const styles = StyleSheet.create({
   },
   noAccountSubtext: {
     fontSize: 14,
-    opacity: 0.7,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
   },
   linkButton: {
-    backgroundColor: '#007AFF',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
@@ -340,14 +495,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   infoCard: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    borderWidth: 1,
   },
   infoRow: {
     flexDirection: 'row',
@@ -355,27 +505,67 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
   },
   infoLabel: {
     fontSize: 16,
   },
   infoValue: {
     fontSize: 16,
-    opacity: 0.7,
   },
-  dataCard: {
-    backgroundColor: '#fff9e6',
+  historyCard: {
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ffd700',
+  },
+  historyStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  historyStat: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  historyStatValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  historyStatLabel: {
+    fontSize: 14,
+  },
+  viewHistoryButton: {
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  viewHistoryButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  noHistorySection: {
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  noHistoryText: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  noHistorySubtext: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  dataCard: {
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
   },
   dataDescription: {
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
-    color: '#b8860b',
   },
   modalContainer: {
     flex: 1,
@@ -386,7 +576,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
   },
   modalCancelButton: {
     width: 60,
@@ -400,32 +589,39 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 30,
   },
-  modalInput: {
+  modalDescription: {
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  inputContainer: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  textInput: {
     borderWidth: 1,
-    borderColor: '#ccc',
     borderRadius: 10,
     paddingHorizontal: 15,
     paddingVertical: 15,
     fontSize: 16,
-    marginBottom: 30,
-    backgroundColor: '#fff',
   },
-  disabledInput: {
-    backgroundColor: '#f5f5f5',
-    opacity: 0.6,
+  modalNote: {
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    opacity: 0.8,
   },
-  modalLinkButton: {
-    backgroundColor: '#007AFF',
+  modalSaveButton: {
     paddingVertical: 15,
     borderRadius: 10,
-    marginBottom: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalLinkButtonDisabled: {
-    backgroundColor: '#ccc',
-  },
-  modalLinkButtonText: {
+  modalSaveButtonText: {
     color: '#fff',
     textAlign: 'center',
     fontWeight: 'bold',
@@ -434,10 +630,33 @@ const styles = StyleSheet.create({
   disabledText: {
     opacity: 0.5,
   },
-  modalDisclaimer: {
-    textAlign: 'center',
-    opacity: 0.6,
-    fontSize: 12,
-    lineHeight: 18,
+  syncButton: {
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  syncButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  debugCard: {
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+  },
+  debugButton: {
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  debugButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  debugModal: {
+    margin: 0,
+    justifyContent: 'flex-end',
   },
 });

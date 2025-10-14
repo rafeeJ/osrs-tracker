@@ -6,6 +6,7 @@ import { useLinkedAccount } from '@/contexts/LinkedAccountContext';
 import React, { useState } from 'react';
 import {
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -14,7 +15,6 @@ import {
   Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Picker } from '@react-native-picker/picker';
 
 const SKILLS = [
   'Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic',
@@ -23,11 +23,38 @@ const SKILLS = [
   'Farming', 'Runecraft', 'Hunter', 'Construction'
 ];
 
+const SKILL_COLORS: Record<string, string> = {
+  Attack: '#CC6600',
+  Defence: '#6699FF',
+  Strength: '#009900',
+  Hitpoints: '#CC0000',
+  Ranged: '#99CC00',
+  Prayer: '#FFCC99',
+  Magic: '#6600CC',
+  Cooking: '#CC6699',
+  Woodcutting: '#66CC00',
+  Fletching: '#006600',
+  Fishing: '#6699CC',
+  Firemaking: '#FF9933',
+  Crafting: '#CC9966',
+  Smithing: '#666633',
+  Mining: '#666666',
+  Herblore: '#00CC00',
+  Agility: '#3366CC',
+  Thieving: '#663399',
+  Slayer: '#333333',
+  Farming: '#669900',
+  Runecraft: '#CCCC00',
+  Hunter: '#996633',
+  Construction: '#999966',
+};
+
 export default function CreateGoalScreen() {
   const [selectedSkill, setSelectedSkill] = useState(SKILLS[0]);
   const [targetLevel, setTargetLevel] = useState('');
   const [targetDate, setTargetDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showSkillPicker, setShowSkillPicker] = useState(false);
 
   const { isLinked, username } = useLinkedAccount();
   const { data: playerData } = useOSRSData({ username: username || '' });
@@ -39,7 +66,7 @@ export default function CreateGoalScreen() {
 
   const handleCreateGoal = async () => {
     if (!isLinked || !username) {
-      Alert.alert('Error', 'Please link your OSRS account first');
+      Alert.alert('Error', 'Please link your OSRS account in Settings first');
       return;
     }
 
@@ -102,7 +129,7 @@ export default function CreateGoalScreen() {
           <View style={styles.noAccountContainer}>
             <ThemedText type="subtitle">No Account Linked</ThemedText>
             <ThemedText style={styles.noAccountText}>
-              Please link your OSRS account on the home screen to create goals.
+              Please link your OSRS account in Settings to create goals.
             </ThemedText>
           </View>
         ) : (
@@ -112,17 +139,23 @@ export default function CreateGoalScreen() {
               <ThemedText type="defaultSemiBold" style={styles.label}>
                 Skill
               </ThemedText>
-              <View style={styles.pickerContainer}>
-                <Picker
-                  selectedValue={selectedSkill}
-                  onValueChange={setSelectedSkill}
-                  style={styles.picker}
-                >
-                  {SKILLS.map(skill => (
-                    <Picker.Item key={skill} label={skill} value={skill} />
-                  ))}
-                </Picker>
-              </View>
+
+              <TouchableOpacity
+                style={styles.skillSelector}
+                onPress={() => setShowSkillPicker(true)}
+              >
+                <View style={styles.skillSelectorContent}>
+                  <View style={[styles.skillIcon, { backgroundColor: SKILL_COLORS[selectedSkill] || '#007AFF' }]}>
+                    <ThemedText style={styles.skillIconText}>
+                      {selectedSkill.charAt(0)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText style={styles.skillSelectorText}>
+                    {selectedSkill}
+                  </ThemedText>
+                  <ThemedText style={styles.chevron}>›</ThemedText>
+                </View>
+              </TouchableOpacity>
 
               {currentSkillData && (
                 <View style={styles.currentStats}>
@@ -236,6 +269,61 @@ export default function CreateGoalScreen() {
           </View>
         )}
 
+        {/* Skill Picker Modal */}
+        <Modal
+          visible={showSkillPicker}
+          animationType="slide"
+          presentationStyle="pageSheet"
+        >
+          <ThemedView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                onPress={() => setShowSkillPicker(false)}
+                style={styles.modalCancelButton}
+              >
+                <ThemedText>Cancel</ThemedText>
+              </TouchableOpacity>
+              <ThemedText type="defaultSemiBold">Select Skill</ThemedText>
+              <View style={styles.modalCancelButton} />
+            </View>
+
+            <ScrollView style={styles.skillsList}>
+              {SKILLS.map((skill) => (
+                <TouchableOpacity
+                  key={skill}
+                  style={[
+                    styles.skillOption,
+                    selectedSkill === skill && styles.skillOptionSelected
+                  ]}
+                  onPress={() => {
+                    setSelectedSkill(skill);
+                    setShowSkillPicker(false);
+                  }}
+                >
+                  <View style={[styles.skillIcon, { backgroundColor: SKILL_COLORS[skill] || '#007AFF' }]}>
+                    <ThemedText style={styles.skillIconText}>
+                      {skill.charAt(0)}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.skillOptionContent}>
+                    <ThemedText type="defaultSemiBold" style={styles.skillOptionName}>
+                      {skill}
+                    </ThemedText>
+                    {playerData?.skills[skill] && (
+                      <ThemedText style={styles.skillOptionLevel}>
+                        Level {playerData.skills[skill].level}
+                      </ThemedText>
+                    )}
+                  </View>
+                  {selectedSkill === skill && (
+                    <ThemedText style={styles.checkmark}>✓</ThemedText>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </ThemedView>
+        </Modal>
+
         {/* Date Picker Modal */}
         {showDatePicker && (
           <DateTimePicker
@@ -262,6 +350,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
+    paddingBottom: 40,
   },
   title: {
     textAlign: 'center',
@@ -282,70 +371,114 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   formSection: {
-    gap: 8,
+    gap: 12,
   },
   label: {
     fontSize: 16,
-    marginBottom: 8,
+    marginBottom: 4,
   },
-  pickerContainer: {
+  skillSelector: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
+    borderColor: '#ddd',
+    borderRadius: 12,
     backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
-  picker: {
-    height: 50,
+  skillSelectorContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  skillIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  skillIconText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  skillSelectorText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  chevron: {
+    fontSize: 20,
+    opacity: 0.5,
+    transform: [{ rotate: '90deg' }],
   },
   currentStats: {
-    padding: 12,
+    padding: 16,
     backgroundColor: 'rgba(0, 122, 255, 0.1)',
-    borderRadius: 8,
+    borderRadius: 12,
   },
   currentStatsText: {
     fontSize: 14,
     textAlign: 'center',
+    fontWeight: '500',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderColor: '#ddd',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     fontSize: 16,
     backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   targetStats: {
-    padding: 12,
+    padding: 16,
     backgroundColor: 'rgba(52, 199, 89, 0.1)',
-    borderRadius: 8,
+    borderRadius: 12,
     gap: 4,
   },
   targetStatsText: {
     fontSize: 14,
     textAlign: 'center',
+    fontWeight: '500',
   },
   dateButton: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderColor: '#ddd',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   dateButtonText: {
     fontSize: 16,
     color: '#007AFF',
+    fontWeight: '500',
   },
   dateInfo: {
-    padding: 12,
+    padding: 16,
     backgroundColor: 'rgba(255, 149, 0, 0.1)',
-    borderRadius: 8,
+    borderRadius: 12,
     gap: 4,
   },
   dateInfoText: {
     fontSize: 14,
     textAlign: 'center',
+    fontWeight: '500',
   },
   overdue: {
     color: '#FF3B30',
@@ -358,6 +491,7 @@ const styles = StyleSheet.create({
   clearDateText: {
     color: '#FF3B30',
     fontSize: 14,
+    fontWeight: '500',
   },
   previewSection: {
     marginTop: 8,
@@ -367,13 +501,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   previewCard: {
-    padding: 16,
+    padding: 20,
     backgroundColor: 'rgba(0, 122, 255, 0.1)',
-    borderRadius: 12,
-    gap: 4,
+    borderRadius: 16,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 122, 255, 0.2)',
   },
   previewText: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -384,17 +520,72 @@ const styles = StyleSheet.create({
   },
   createButton: {
     backgroundColor: '#34C759',
-    paddingVertical: 16,
+    paddingVertical: 18,
     borderRadius: 12,
-    marginTop: 16,
+    marginTop: 20,
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   createButtonDisabled: {
     backgroundColor: '#ccc',
+    shadowOpacity: 0,
   },
   createButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  modalContainer: {
+    flex: 1,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  modalCancelButton: {
+    width: 60,
+  },
+  skillsList: {
+    flex: 1,
+    padding: 20,
+  },
+  skillOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+  },
+  skillOptionSelected: {
+    backgroundColor: 'rgba(0, 122, 255, 0.1)',
+    borderColor: '#007AFF',
+  },
+  skillOptionContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  skillOptionName: {
+    fontSize: 16,
+  },
+  skillOptionLevel: {
+    fontSize: 12,
+    opacity: 0.7,
+    marginTop: 2,
+  },
+  checkmark: {
+    fontSize: 18,
+    color: '#007AFF',
+    fontWeight: 'bold',
   },
 });

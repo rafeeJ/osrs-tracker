@@ -81,9 +81,6 @@ function SkillStatCard({ skillName, level, xp, rank, color }: SkillStatCardProps
           <ThemedText type="defaultSemiBold" style={styles.skillName}>
             {skillName}
           </ThemedText>
-          <ThemedText style={styles.skillRank}>
-            {formatRank(rank)}
-          </ThemedText>
         </View>
         <View style={styles.skillStats}>
           <ThemedText type="title" style={[styles.skillLevel, { color }]}>
@@ -126,9 +123,8 @@ export default function CurrentStatsScreen() {
 
   const calculateTotalLevel = () => {
     if (!playerData) return 0;
-    return Object.values(playerData.skills)
-      .filter((_, index) => index > 0) // Skip 'Overall' which is at index 0
-      .reduce((sum, skill) => sum + skill.level, 0);
+    // Use the Overall skill level which contains the correct total level from OSRS API
+    return playerData.skills.Overall?.level || 0;
   };
 
   const calculateTotalXP = () => {
