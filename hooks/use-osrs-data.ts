@@ -63,8 +63,8 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
     }
   }, [getCacheKey]);
 
-  const fetchPlayerData = useCallback(async (playerName: string, forceRefresh = false): Promise<void> => {
-    if (!playerName) return;
+  const fetchPlayerData = useCallback(async (playerName: string, forceRefresh = false): Promise<{ success: boolean; error?: string }> => {
+    if (!playerName) return { success: false, error: 'No username provided' };
 
     setLoading(true);
     setError(null);
@@ -78,26 +78,29 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
         setLastRefresh(cachedData.lastUpdated);
         setLoading(false);
         console.log('Loaded data from cache for', playerName);
-        return;
+        return { success: true };
       }
 
       // If cache is stale or force refresh, fetch new data
       const response = await fetch(`https://secure.runescape.com/m=hiscore_oldschool/index_lite.ws?player=${encodeURIComponent(playerName)}`);
 
       if (!response.ok) {
+        let errorMessage: string;
         if (response.status === 404) {
-          throw new Error(`Player "${playerName}" not found`);
+          errorMessage = `Player "${playerName}" not found`;
         } else if (response.status === 504) {
-          throw new Error('OSRS Hiscores service is temporarily unavailable (Gateway Timeout). Please try again later.');
+          errorMessage = 'OSRS Hiscores service is temporarily unavailable (Gateway Timeout). Please try again later.';
         } else if (response.status === 503) {
-          throw new Error('OSRS Hiscores service is currently unavailable. Please try again later.');
+          errorMessage = 'OSRS Hiscores service is currently unavailable. Please try again later.';
         } else if (response.status >= 500) {
-          throw new Error(`OSRS Hiscores server error (${response.status}). Please try again later.`);
+          errorMessage = `OSRS Hiscores server error (${response.status}). Please try again later.`;
         } else if (response.status === 429) {
-          throw new Error('Too many requests. Please wait a moment before trying again.');
+          errorMessage = 'Too many requests. Please wait a moment before trying again.';
+        } else {
+          errorMessage = `Failed to fetch player data: HTTP ${response.status}`;
         }
         console.log('Hiscores fetch error:', response.status, await response.text());
-        throw new Error(`Failed to fetch player data: HTTP ${response.status}`);
+        throw new Error(errorMessage);
       }
 
       const rawData = await response.text();
@@ -123,6 +126,8 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
       setData(playerData);
       setLastRefresh(playerData.lastUpdated);
 
+      return { success: true };
+
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
       setError(errorMessage);
@@ -134,15 +139,19 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
         setData(cachedData);
         setLastRefresh(cachedData.lastUpdated);
       }
+
+      return { success: false, error: errorMessage };
     } finally {
       setLoading(false);
     }
   }, [loadFromCache, saveToCache, isDataStale, addHistoryEntry]);
 
-  const refreshData = useCallback(() => {
-    if (username) {
-      fetchPlayerData(username, true);
+  const refreshData = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
+    if (!username) {
+      return { success: false, error: 'No username provided' };
     }
+
+    return await fetchPlayerData(username, true);
   }, [username, fetchPlayerData]);
 
   useEffect(() => {

@@ -91,12 +91,12 @@ export default function SettingsScreen() {
     if (!username) return;
 
     try {
-      await refreshData();
-      // Only show success if there's no error state
-      if (!error) {
+      const result = await refreshData();
+
+      if (result.success) {
         Alert.alert('Success', 'Your OSRS data has been synced successfully!');
       } else {
-        Alert.alert('Error', error);
+        Alert.alert('Error', result.error || 'Failed to sync data. Please try again.');
       }
     } catch (syncError) {
       const errorMessage = syncError instanceof Error ? syncError.message : 'Failed to sync data. Please check your connection and try again.';
