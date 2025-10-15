@@ -87,8 +87,17 @@ export function useOSRSData({ refreshIntervalHours = DEFAULT_REFRESH_INTERVAL_HO
       if (!response.ok) {
         if (response.status === 404) {
           throw new Error(`Player "${playerName}" not found`);
+        } else if (response.status === 504) {
+          throw new Error('OSRS Hiscores service is temporarily unavailable (Gateway Timeout). Please try again later.');
+        } else if (response.status === 503) {
+          throw new Error('OSRS Hiscores service is currently unavailable. Please try again later.');
+        } else if (response.status >= 500) {
+          throw new Error(`OSRS Hiscores server error (${response.status}). Please try again later.`);
+        } else if (response.status === 429) {
+          throw new Error('Too many requests. Please wait a moment before trying again.');
         }
-        throw new Error(`Failed to fetch player data: ${response.status}`);
+        console.log('Hiscores fetch error:', response.status, await response.text());
+        throw new Error(`Failed to fetch player data: HTTP ${response.status}`);
       }
 
       const rawData = await response.text();

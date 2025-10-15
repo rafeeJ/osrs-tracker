@@ -77,10 +77,24 @@ export default function HistoryScreen() {
         skillsToFilter = SKILL_NAMES;
     }
 
-    // Filter skills to only show those with more than 1 data point (indicating progression)
+    // Filter skills to only show those with actual progression (increases in XP or levels)
     return skillsToFilter.filter(skillName => {
       const progressData = getSkillProgressData(skillName);
-      return progressData.data.length > 1;
+
+      // Need at least 2 data points to show progression
+      if (progressData.data.length < 2) {
+        return false;
+      }
+
+      // Check if there's actual progression in XP or levels
+      const firstEntry = progressData.data[0];
+      const lastEntry = progressData.data[progressData.data.length - 1];
+
+      // Show skill if either XP or level has increased
+      const hasXPIncrease = lastEntry.xp > firstEntry.xp;
+      const hasLevelIncrease = lastEntry.level > firstEntry.level;
+
+      return hasXPIncrease || hasLevelIncrease;
     });
   };
 

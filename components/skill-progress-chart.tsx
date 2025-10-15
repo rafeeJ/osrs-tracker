@@ -51,15 +51,43 @@ export function SkillProgressChart({ skillName, username, showXP = false }: Skil
   const startValue = showXP ? dataPoints[0]?.xp || 0 : dataPoints[0]?.level || 1;
   const gain = currentValue - startValue;
 
-  // Calculate chart coordinates
+  // Calculate chart coordinates with better scaling
   const maxValue = Math.max(...dataPoints.map(p => showXP ? p.xp : p.level));
   const minValue = Math.min(...dataPoints.map(p => showXP ? p.xp : p.level));
-  const valueRange = Math.max(maxValue - minValue, 1);
+  const actualRange = maxValue - minValue;
+
+  // For better visualization, especially with XP values, add padding and ensure minimum range
+  let chartMinValue = minValue;
+  let chartMaxValue = maxValue;
+
+  if (showXP && actualRange > 0) {
+    // For XP, add 10% padding on both sides to make changes more visible
+    const padding = actualRange * 0.1;
+    chartMinValue = Math.max(0, minValue - padding);
+    chartMaxValue = maxValue + padding;
+  } else if (!showXP && actualRange === 0) {
+    // For levels, if no change, show a small range around the level
+    chartMinValue = Math.max(1, minValue - 0.5);
+    chartMaxValue = maxValue + 0.5;
+  } else if (!showXP && actualRange > 0) {
+    // For levels with changes, add small padding
+    chartMinValue = Math.max(1, minValue - 0.2);
+    chartMaxValue = maxValue + 0.2;
+  }
+
+  // Ensure we have a minimum range for visibility
+  const chartRange = Math.max(chartMaxValue - chartMinValue, showXP ? 100 : 1);
+  if (chartMaxValue - chartMinValue < (showXP ? 100 : 1)) {
+    const center = (chartMaxValue + chartMinValue) / 2;
+    const halfRange = (showXP ? 100 : 1) / 2;
+    chartMinValue = Math.max(showXP ? 0 : 1, center - halfRange);
+    chartMaxValue = center + halfRange;
+  }
 
   const chartPoints = dataPoints.map((point, index) => {
     const x = (index / Math.max(dataPoints.length - 1, 1)) * CHART_WIDTH;
     const value = showXP ? point.xp : point.level;
-    const y = CHART_HEIGHT - ((value - minValue) / valueRange) * CHART_HEIGHT;
+    const y = CHART_HEIGHT - ((value - chartMinValue) / (chartMaxValue - chartMinValue)) * CHART_HEIGHT;
     return { x, y, value, date: point.date };
   });
 
@@ -133,10 +161,10 @@ export function SkillProgressChart({ skillName, username, showXP = false }: Skil
         {/* Y-axis labels */}
         <View style={styles.yAxisLabels}>
           <ThemedText style={[styles.axisLabel, { color: textSecondaryColor }]}>
-            {showXP ? formatNumber(maxValue) : maxValue}
+            {showXP ? formatNumber(chartMaxValue) : Math.round(chartMaxValue)}
           </ThemedText>
           <ThemedText style={[styles.axisLabel, { color: textSecondaryColor }]}>
-            {showXP ? formatNumber(minValue) : minValue}
+            {showXP ? formatNumber(chartMinValue) : Math.round(chartMinValue)}
           </ThemedText>
         </View>
       </View>

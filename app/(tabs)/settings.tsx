@@ -38,7 +38,7 @@ export default function SettingsScreen() {
   const osrsGoldTextColor = useThemeColor({}, 'osrsGoldText');
 
   const { linkedAccount, linkAccount, unlinkAccount, isLinked, username } = useLinkedAccount();
-  const { data: playerData, refreshData, loading: dataLoading, lastRefresh } = useOSRSData({ username: username || '' });
+  const { data: playerData, refreshData, loading: dataLoading, lastRefresh, error } = useOSRSData({ username: username || '' });
   const { history, hasHistory, getOverallProgressData, addSampleHistoryData } = useOSRSHistory({ username: username || '' });
 
   const handleLinkAccount = async () => {
@@ -92,9 +92,15 @@ export default function SettingsScreen() {
 
     try {
       await refreshData();
-      Alert.alert('Success', 'Your OSRS data has been synced successfully!');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to sync data. Please check your connection and try again.');
+      // Only show success if there's no error state
+      if (!error) {
+        Alert.alert('Success', 'Your OSRS data has been synced successfully!');
+      } else {
+        Alert.alert('Error', error);
+      }
+    } catch (syncError) {
+      const errorMessage = syncError instanceof Error ? syncError.message : 'Failed to sync data. Please check your connection and try again.';
+      Alert.alert('Error', errorMessage);
     }
   };
 
