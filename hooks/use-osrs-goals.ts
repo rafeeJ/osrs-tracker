@@ -41,34 +41,36 @@ export function useOSRSGoals(username: string) {
   const getStorageKey = useCallback((key: string) => `${key}${username}`, [username]);
 
   // Load goals from storage
-  useEffect(() => {
+  const loadGoals = useCallback(async () => {
     if (!username) return;
 
-    const loadGoals = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(getStorageKey(GOALS_STORAGE_KEY));
-        if (stored) {
-          setGoals(JSON.parse(stored));
-        }
-      } catch (error) {
-        console.warn('Failed to load goals:', error);
+    try {
+      const stored = await AsyncStorage.getItem(getStorageKey(GOALS_STORAGE_KEY));
+      if (stored) {
+        setGoals(JSON.parse(stored));
       }
-    };
+    } catch (error) {
+      console.warn('Failed to load goals:', error);
+    }
+  }, [username, getStorageKey]);
 
-    const loadProgress = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(getStorageKey(PROGRESS_STORAGE_KEY));
-        if (stored) {
-          setProgressData(JSON.parse(stored));
-        }
-      } catch (error) {
-        console.warn('Failed to load progress:', error);
+  const loadProgress = useCallback(async () => {
+    if (!username) return;
+
+    try {
+      const stored = await AsyncStorage.getItem(getStorageKey(PROGRESS_STORAGE_KEY));
+      if (stored) {
+        setProgressData(JSON.parse(stored));
       }
-    };
+    } catch (error) {
+      console.warn('Failed to load progress:', error);
+    }
+  }, [username, getStorageKey]);
 
+  useEffect(() => {
     loadGoals();
     loadProgress();
-  }, [username, getStorageKey]);
+  }, [loadGoals, loadProgress]);
 
   // Save goals to storage
   const saveGoals = useCallback(async (newGoals: OSRSGoal[]) => {
@@ -124,10 +126,10 @@ export function useOSRSGoals(username: string) {
   }, []);
 
   // Add a new goal
-  const addGoal = useCallback(async (skill: string, targetLevel: number, currentXP: number, targetDate?: string) => {
+  const addGoal = useCallback(async (skill: string, targetLevel: number, currentXP: number, targetDate?: string, customDailyXPTarget?: number) => {
     const currentLevel = getLevelFromXP(currentXP);
     const targetXP = getXPForLevel(targetLevel);
-    const dailyXPTarget = calculateDailyXPTarget(targetXP, currentXP, targetDate);
+    const dailyXPTarget = customDailyXPTarget || calculateDailyXPTarget(targetXP, currentXP, targetDate);
 
     const newGoal: OSRSGoal = {
       id: Date.now().toString(),
@@ -219,6 +221,12 @@ export function useOSRSGoals(username: string) {
     await saveProgress(updatedProgress);
   }, [goals, progressData, saveGoals, saveProgress]);
 
+  // Refresh function to reload goals and progress from storage
+  const refreshGoals = useCallback(async () => {
+    await loadGoals();
+    await loadProgress();
+  }, [loadGoals, loadProgress]);
+
   return {
     goals: goals.filter(g => g.isActive),
     allGoals: goals,
@@ -227,6 +235,7 @@ export function useOSRSGoals(username: string) {
     updateGoalProgress,
     getTodaysProgress,
     removeGoal,
+    refreshGoals,
     getXPForLevel,
     getLevelFromXP,
   };

@@ -39,7 +39,7 @@ export default function SettingsScreen() {
 
   const { linkedAccount, linkAccount, unlinkAccount, isLinked, username } = useLinkedAccount();
   const { data: playerData, refreshData, loading: dataLoading, lastRefresh, error } = useOSRSData({ username: username || '' });
-  const { history, hasHistory, getOverallProgressData, addSampleHistoryData } = useOSRSHistory({ username: username || '' });
+  const { history, hasHistory, getOverallProgressData } = useOSRSHistory({ username: username || '' });
 
   const handleLinkAccount = async () => {
     if (!tempUsername.trim()) {

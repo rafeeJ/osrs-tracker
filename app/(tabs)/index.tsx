@@ -3,7 +3,8 @@ import { ThemedView } from '@/components/themed-view';
 import { useOSRSGoals } from '@/hooks/use-osrs-goals';
 import { useOSRSData } from '@/hooks/use-osrs-data';
 import { useLinkedAccount } from '@/contexts/LinkedAccountContext';
-import React, { useEffect } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,7 +26,16 @@ export default function HomeScreen() {
     refreshIntervalHours: 2, // Refresh every 2 hours for more frequent updates
   });
 
-  const { goals, updateGoalProgress, getTodaysProgress } = useOSRSGoals(username || '');
+  const { goals, updateGoalProgress, getTodaysProgress, refreshGoals } = useOSRSGoals(username || '');
+
+  // Refresh goals when the screen comes into focus (e.g., after creating a new goal)
+  useFocusEffect(
+    useCallback(() => {
+      if (username && isLinked) {
+        refreshGoals();
+      }
+    }, [username, isLinked, refreshGoals])
+  );
 
   // Auto-update goal progress when new player data comes in
   useEffect(() => {

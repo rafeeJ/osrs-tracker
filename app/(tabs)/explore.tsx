@@ -3,6 +3,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useOSRSGoals } from '@/hooks/use-osrs-goals';
 import { useOSRSData } from '@/hooks/use-osrs-data';
 import { useLinkedAccount } from '@/contexts/LinkedAccountContext';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -55,6 +56,8 @@ export default function CreateGoalScreen() {
   const [targetDate, setTargetDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showSkillPicker, setShowSkillPicker] = useState(false);
+  const [dailyXPTarget, setDailyXPTarget] = useState('');
+  const [goalType, setGoalType] = useState<'date' | 'dailyXP'>('date'); // New state for goal type
 
   const { isLinked, username } = useLinkedAccount();
   const { data: playerData } = useOSRSData({ username: username || '' });
@@ -77,12 +80,27 @@ export default function CreateGoalScreen() {
       return;
     }
 
+    // Calculate daily XP target based on goal type
+    let finalDailyXPTarget: number;
+    if (goalType === 'dailyXP' && dailyXPTarget) {
+      finalDailyXPTarget = parseInt(dailyXPTarget);
+      if (finalDailyXPTarget <= 0) {
+        Alert.alert('Error', 'Daily XP target must be greater than 0');
+        return;
+      }
+    } else if (goalType === 'date' && targetDate) {
+      finalDailyXPTarget = calculateDailyXP();
+    } else {
+      finalDailyXPTarget = calculateDailyXP(); // Default calculation
+    }
+
     try {
       await addGoal(
         selectedSkill,
         targetLevelNum,
         currentXP,
-        targetDate?.toISOString()
+        targetDate?.toISOString(),
+        finalDailyXPTarget
       );
 
       Alert.alert('Success', 'Goal created successfully!', [
@@ -91,11 +109,15 @@ export default function CreateGoalScreen() {
           onPress: () => {
             setTargetLevel('');
             setTargetDate(null);
+            setDailyXPTarget('');
+            setGoalType('date');
+            router.push('/(tabs)'); // Redirect to Goals tab (index)
           }
         }
       ]);
-    } catch (error) {
+    } catch (err) {
       Alert.alert('Error', 'Failed to create goal');
+      console.error('Goal creation error:', err);
     }
   };
 
@@ -113,9 +135,29 @@ export default function CreateGoalScreen() {
 
     const targetXP = getXPForLevel(targetLevelNum);
     const xpNeeded = targetXP - currentXP;
-    const days = calculateDaysToTarget() || 30; // Default to 30 days if no date set
 
+    if (goalType === 'dailyXP' && dailyXPTarget) {
+      return parseInt(dailyXPTarget);
+    }
+
+    const days = calculateDaysToTarget() || 30; // Default to 30 days if no date set
     return Math.ceil(xpNeeded / days);
+  };
+
+  // Calculate estimated completion date based on daily XP
+  const calculateEstimatedDate = () => {
+    const targetLevelNum = parseInt(targetLevel);
+    const dailyXP = parseInt(dailyXPTarget);
+
+    if (!targetLevelNum || !dailyXP) return null;
+
+    const targetXP = getXPForLevel(targetLevelNum);
+    const xpNeeded = targetXP - currentXP;
+    const daysNeeded = Math.ceil(xpNeeded / dailyXP);
+
+    const estimatedDate = new Date();
+    estimatedDate.setDate(estimatedDate.getDate() + daysNeeded);
+    return estimatedDate;
   };
 
   return (
@@ -192,62 +234,131 @@ export default function CreateGoalScreen() {
               )}
             </View>
 
-            {/* Target Date (Optional) */}
+            {/* Goal Type Selection */}
             <View style={styles.formSection}>
               <ThemedText type="defaultSemiBold" style={styles.label}>
-                Target Date (Optional)
+                Goal Type
               </ThemedText>
 
-              <TouchableOpacity
-                style={styles.dateButton}
-                onPress={() => setShowDatePicker(true)}
-              >
-                <ThemedText style={styles.dateButtonText}>
-                  {targetDate
-                    ? targetDate.toLocaleDateString()
-                    : 'Select target date'
-                  }
-                </ThemedText>
-              </TouchableOpacity>
-
-              {targetDate && (
-                <View style={styles.dateInfo}>
-                  <ThemedText style={styles.dateInfoText}>
-                    Days to target: {calculateDaysToTarget()}
-                  </ThemedText>
-                  {targetDate < new Date() && (
-                    <ThemedText style={[styles.dateInfoText, styles.overdue]}>
-                      ⚠️ Target date is in the past
-                    </ThemedText>
-                  )}
-                </View>
-              )}
-
-              {targetDate && (
+              <View style={styles.goalTypeContainer}>
                 <TouchableOpacity
-                  style={styles.clearDateButton}
-                  onPress={() => setTargetDate(null)}
+                  style={[
+                    styles.goalTypeButton,
+                    goalType === 'date' && styles.goalTypeButtonActive
+                  ]}
+                  onPress={() => setGoalType('date')}
                 >
-                  <ThemedText style={styles.clearDateText}>Clear Date</ThemedText>
+                  <ThemedText style={[
+                    styles.goalTypeButtonText,
+                    goalType === 'date' && styles.goalTypeButtonTextActive
+                  ]}>
+                    📅 Target Date
+                  </ThemedText>
                 </TouchableOpacity>
-              )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.goalTypeButton,
+                    goalType === 'dailyXP' && styles.goalTypeButtonActive
+                  ]}
+                  onPress={() => setGoalType('dailyXP')}
+                >
+                  <ThemedText style={[
+                    styles.goalTypeButtonText,
+                    goalType === 'dailyXP' && styles.goalTypeButtonTextActive
+                  ]}>
+                    ⚡ Daily XP
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
             </View>
 
-            {/* Daily XP Preview */}
+            {/* Target Date Section (when date goal type is selected) */}
+            {goalType === 'date' && (
+              <View style={styles.formSection}>
+                <ThemedText type="defaultSemiBold" style={styles.label}>
+                  Target Date
+                </ThemedText>
+
+                <TouchableOpacity
+                  style={styles.dateButton}
+                  onPress={() => setShowDatePicker(true)}
+                >
+                  <ThemedText style={styles.dateButtonText}>
+                    {targetDate
+                      ? targetDate.toLocaleDateString()
+                      : 'Select target date'
+                    }
+                  </ThemedText>
+                </TouchableOpacity>
+
+                {targetDate && (
+                  <View style={styles.dateInfo}>
+                    <ThemedText style={styles.dateInfoText}>
+                      Days to target: {calculateDaysToTarget()}
+                    </ThemedText>
+                    {targetDate < new Date() && (
+                      <ThemedText style={[styles.dateInfoText, styles.overdue]}>
+                        ⚠️ Target date is in the past
+                      </ThemedText>
+                    )}
+                  </View>
+                )}
+
+                {targetDate && (
+                  <TouchableOpacity
+                    style={styles.clearDateButton}
+                    onPress={() => setTargetDate(null)}
+                  >
+                    <ThemedText style={styles.clearDateText}>Clear Date</ThemedText>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            {/* Daily XP Target Section (when daily XP goal type is selected) */}
+            {goalType === 'dailyXP' && (
+              <View style={styles.formSection}>
+                <ThemedText type="defaultSemiBold" style={styles.label}>
+                  Daily XP Target
+                </ThemedText>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. 20000"
+                  value={dailyXPTarget}
+                  onChangeText={setDailyXPTarget}
+                  keyboardType="numeric"
+                />
+
+                {dailyXPTarget && parseInt(dailyXPTarget) > 0 && targetLevel && (
+                  <View style={styles.targetStats}>
+                    <ThemedText style={styles.targetStatsText}>
+                      Estimated completion: {calculateEstimatedDate()?.toLocaleDateString()}
+                    </ThemedText>
+                    <ThemedText style={styles.targetStatsText}>
+                      Days needed: {Math.ceil((getXPForLevel(parseInt(targetLevel)) - currentXP) / parseInt(dailyXPTarget))}
+                    </ThemedText>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Goal Preview */}
             {targetLevel && parseInt(targetLevel) > currentLevel && parseInt(targetLevel) <= 99 && (
               <View style={styles.previewSection}>
                 <ThemedText type="defaultSemiBold" style={styles.previewTitle}>
-                  Daily Goal Preview
+                  Goal Preview
                 </ThemedText>
                 <View style={styles.previewCard}>
                   <ThemedText style={styles.previewText}>
                     Daily XP Target: {calculateDailyXP().toLocaleString()} XP
                   </ThemedText>
                   <ThemedText style={styles.previewSubtext}>
-                    {targetDate
+                    {goalType === 'date' && targetDate
                       ? `Based on ${calculateDaysToTarget()} days until target date`
-                      : 'Based on 30 days (no target date set)'
-                    }
+                      : goalType === 'dailyXP' && dailyXPTarget
+                      ? `Custom daily target: ${parseInt(dailyXPTarget).toLocaleString()} XP`
+                      : 'Based on 30 days (default)'}
                   </ThemedText>
                 </View>
               </View>
@@ -324,21 +435,48 @@ export default function CreateGoalScreen() {
           </ThemedView>
         </Modal>
 
-        {/* Date Picker Modal */}
-        {showDatePicker && (
-          <DateTimePicker
-            value={targetDate || new Date()}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            minimumDate={new Date()}
-            onChange={(event, selectedDate) => {
-              setShowDatePicker(Platform.OS === 'ios');
-              if (selectedDate) {
-                setTargetDate(selectedDate);
-              }
-            }}
-          />
-        )}
+        {/* Date Picker Modal - Improved UI */}
+        <Modal
+          visible={showDatePicker}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          transparent={false}
+        >
+          <ThemedView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                onPress={() => setShowDatePicker(false)}
+                style={styles.modalCancelButton}
+              >
+                <ThemedText>Cancel</ThemedText>
+              </TouchableOpacity>
+              <ThemedText type="defaultSemiBold">Select Target Date</ThemedText>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowDatePicker(false);
+                }}
+                style={styles.modalCancelButton}
+              >
+                <ThemedText style={styles.doneButtonText}>Done</ThemedText>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.datePickerContainer}>
+              <DateTimePicker
+                value={targetDate || new Date()}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                minimumDate={new Date()}
+                onChange={(event, selectedDate) => {
+                  if (selectedDate) {
+                    setTargetDate(selectedDate);
+                  }
+                }}
+                style={styles.datePicker}
+              />
+            </View>
+          </ThemedView>
+        </Modal>
       </ScrollView>
     </ThemedView>
   );
@@ -587,5 +725,46 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#007AFF',
     fontWeight: 'bold',
+  },
+  goalTypeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  goalTypeButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginRight: 8,
+    backgroundColor: '#f0f0f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  goalTypeButtonActive: {
+    backgroundColor: 'rgba(52, 199, 89, 0.1)',
+    borderColor: '#34C759',
+  },
+  goalTypeButtonText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+  },
+  goalTypeButtonTextActive: {
+    color: '#34C759',
+    fontWeight: 'bold',
+  },
+  datePickerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+  },
+  datePicker: {
+    width: '100%',
+    height: 260,
+  },
+  doneButtonText: {
+    color: '#007AFF',
+    fontWeight: '500',
   },
 });
