@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SKILL_CATEGORIES = {
   Combat: ['Attack', 'Strength', 'Defence', 'Ranged', 'Prayer', 'Magic', 'Hitpoints'],
@@ -114,6 +115,7 @@ function SkillStatCard({ skillName, level, xp, rank, color }: SkillStatCardProps
 }
 
 export default function CurrentStatsScreen() {
+  const insets = useSafeAreaInsets();
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof SKILL_CATEGORIES>('Combat');
   const { isLinked, username } = useLinkedAccount();
   const { data: playerData, loading, error, refreshData } = useOSRSData({
@@ -134,7 +136,7 @@ export default function CurrentStatsScreen() {
 
   if (!isLinked) {
     return (
-      <ThemedView style={styles.container}>
+      <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.noAccountContainer}>
           <ThemedText type="subtitle">No Account Linked</ThemedText>
           <ThemedText style={styles.noAccountText}>
@@ -147,7 +149,7 @@ export default function CurrentStatsScreen() {
 
   if (loading && !playerData) {
     return (
-      <ThemedView style={styles.container}>
+      <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#007AFF" />
           <ThemedText style={styles.loadingText}>Loading stats...</ThemedText>
@@ -159,7 +161,7 @@ export default function CurrentStatsScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]}
         refreshControl={
           <RefreshControl
             refreshing={loading}

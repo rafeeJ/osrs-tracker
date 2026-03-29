@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { LinkedAccountProvider } from '@/contexts/LinkedAccountContext';
@@ -28,19 +29,21 @@ export default function RootLayout() {
   }
 
   return (
-    <LinkedAccountProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="history" options={{
-            headerShown: true,
-            title: 'Progress History',
-            presentation: 'card'
-          }} />
-          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
-    </LinkedAccountProvider>
+    <SafeAreaProvider>
+      <LinkedAccountProvider>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="history" options={{
+              headerShown: true,
+              title: 'Progress History',
+              presentation: 'card'
+            }} />
+            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+          </Stack>
+          <StatusBar style="auto" />
+        </ThemeProvider>
+      </LinkedAccountProvider>
+    </SafeAreaProvider>
   );
 }

@@ -17,8 +17,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [tempUsername, setTempUsername] = useState('');
@@ -106,7 +108,7 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]}>
         <ThemedText type="title" style={styles.title}>
           Settings
         </ThemedText>

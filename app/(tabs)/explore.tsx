@@ -16,6 +16,7 @@ import {
   Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SKILLS = [
   'Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic',
@@ -51,6 +52,7 @@ const SKILL_COLORS: Record<string, string> = {
 };
 
 export default function CreateGoalScreen() {
+  const insets = useSafeAreaInsets();
   const [selectedSkill, setSelectedSkill] = useState(SKILLS[0]);
   const [targetLevel, setTargetLevel] = useState('');
   const [targetDate, setTargetDate] = useState<Date | null>(null);
@@ -162,7 +164,7 @@ export default function CreateGoalScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]}>
         <ThemedText type="title" style={styles.title}>
           Create New Goal
         </ThemedText>

@@ -14,11 +14,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GoalRing } from '@/components/goal-ring';
 import { SkillGoalCard } from '@/components/skill-goal-card';
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { loading: accountLoading, isLinked, username } = useLinkedAccount();
 
   const { data: playerData, loading, error, refreshData } = useOSRSData({
@@ -71,7 +73,7 @@ export default function HomeScreen() {
   // Show loading spinner while checking for linked account
   if (accountLoading) {
     return (
-      <ThemedView style={styles.container}>
+      <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#007AFF" />
           <ThemedText style={styles.loadingText}>Loading...</ThemedText>
@@ -83,7 +85,7 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]}
         refreshControl={
           <RefreshControl
             refreshing={loading}
